@@ -20,6 +20,13 @@ export class PiRpcContextUsage {
   private model?: PiRpcModel
   private compactedTokens?: number
 
+  constructor(
+    private readonly hooks?: {
+      onModel?: (model: PiRpcModel | undefined) => void
+      onUsage?: (usedTokens: number) => void
+    }
+  ) {}
+
   compacting(): ProviderTimelineEvent[] {
     this.compactedTokens = undefined
     return [{ type: 'context.usage', usage: { used: { kind: 'unknown', capturedAt: Date.now() } } }]
@@ -38,6 +45,7 @@ export class PiRpcContextUsage {
     const readBack = model?.id !== this.model?.id || model?.provider !== this.model?.provider
     const switched = readBack && this.model !== undefined
     this.model = model
+    this.hooks?.onModel?.(model)
     const events: ProviderTimelineEvent[] =
       model?.contextWindow && model.contextWindow > 0
         ? [
@@ -59,6 +67,9 @@ export class PiRpcContextUsage {
       return []
     }
     this.compactedTokens = undefined
+    this.hooks?.onUsage?.(
+      usage.data.input + usage.data.output + usage.data.cacheRead + usage.data.cacheWrite
+    )
     return [
       {
         type: 'context.usage',
@@ -83,6 +94,9 @@ export class PiRpcContextUsage {
     const context = parsed.success ? parsed.data.contextUsage : undefined
     if (!context) {
       return []
+    }
+    if (context.tokens != null) {
+      this.hooks?.onUsage?.(context.tokens)
     }
     return [
       {

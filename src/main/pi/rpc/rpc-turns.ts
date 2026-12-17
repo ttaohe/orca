@@ -35,7 +35,14 @@ export class PiRpcTurns {
   private opening = false
 
   constructor(private readonly deps: PiRpcTurnDeps) {
-    const context = new PiRpcContextUsage()
+    const context = new PiRpcContextUsage({
+      onModel: (model) => deps.onModelInForce?.(model),
+      onUsage: (usedTokens) => {
+        if (!this.stopped) {
+          deps.onUsageObserved?.(usedTokens, this.active)
+        }
+      }
+    })
     this.compaction = new PiRpcCompaction(context)
     this.messages = new PiRpcMessages(deps.generation, context)
     this.usage = new PiRpcUsageReadBack(context, deps, () => this.ended)
@@ -45,6 +52,7 @@ export class PiRpcTurns {
       current: (revision) =>
         !this.ended && this.settling && !this.compaction.running && revision === this.revision,
       settled: (state) => {
+        deps.onStateObserved?.(state)
         this.usage.modelInForce(state.model ?? undefined)
         this.finish()
       },
@@ -172,10 +180,12 @@ export class PiRpcTurns {
       case 'compaction_start':
       case 'auto_compaction_start':
         this.revision++
+        this.deps.onCompactionStart?.()
         this.deps.lane.apply(this.compaction.start())
         return
       case 'compaction_end':
       case 'auto_compaction_end':
+        this.deps.onCompactionEnd?.()
         this.deps.lane.apply(this.compaction.end(frame))
         if (frame.willRetry === true) {
           this.failure = undefined
@@ -209,6 +219,7 @@ export class PiRpcTurns {
 
   stop(): void {
     this.stopped = true
+    this.deps.onInterrupt?.()
   }
 
   beginCommand(command: StructuredAgentSessionCommandRun): void {
