@@ -243,9 +243,7 @@ export async function acquireAcpStructuredSession(input: {
     acquisitionGeneration: generation,
     spec,
     cwd: launch.cwd,
-    ...(spawnedLaunch.visualsScratchFolder
-      ? { visualsScratchFolder: spawnedLaunch.visualsScratchFolder }
-      : {}),
+    ...childState.acpSpawnedChildFields(spawnedLaunch, connection.kept),
     ...launchPermission,
     connection,
     lane: null,
